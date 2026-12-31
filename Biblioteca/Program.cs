@@ -1,11 +1,53 @@
-﻿public class Program
+﻿public class DadosBiblioteca
+{
+    public List<Livro> biblioteca { get; set; } = new();
+
+    public List<string> utilizadores { get; set; } = new();
+
+    public Dictionary<string, string> emprestimos { get; set; } = new();
+
+    public Dictionary<string, int> emprestimosCount { get; set; } = new();
+}
+
+public class Livro
+{
+    public int count { get; set; }
+
+    public string titulo { get; set; } = "";
+}
+
+
+public class Program
 {
     public static void Main(string[] args)
     {
-        var biblioteca = new List<(int count, string titulo)>();
-        var utilizadores = new List<string>();
-        var emprestimos = new Dictionary<string, string>();
-        var emprestimosCount = new Dictionary<string, int>();
+      
+        static void GuardarDados(DadosBiblioteca dados)
+        {
+            string texto = System.Text.Json.JsonSerializer.Serialize(dados);
+
+            File.WriteAllText("biblioteca.txt", texto);
+        }
+        
+        static DadosBiblioteca CarregarDados()
+        {
+            if (File.Exists("biblioteca.txt"))
+            {
+                string texto = File.ReadAllText("biblioteca.txt");
+
+                return System.Text.Json.JsonSerializer.Deserialize<DadosBiblioteca>(texto)
+                       ?? new DadosBiblioteca();
+            }
+
+            return new DadosBiblioteca();
+        }
+
+
+        var dados = CarregarDados();
+        var biblioteca = dados.biblioteca;
+        var utilizadores = dados.utilizadores;
+        var emprestimos = dados.emprestimos;
+        var emprestimosCount = dados.emprestimosCount;
 
 
 
@@ -14,7 +56,7 @@
         {
             Console.WriteLine("----- MENU DA BIBLIOTECA -----");
             Console.WriteLine("1. Adicionar Livros");
-            Console.WriteLine("2. Pesquisar Livros");
+            Console.WriteLine("2. Livros Disponíveis");
             Console.WriteLine("3. Procurar Livro");
             Console.WriteLine("4. Registar Utilizador");
             Console.WriteLine("5. Consultar Utilizadores");
@@ -28,35 +70,27 @@
             {
                 case "1":
                     Console.WriteLine("Digite o título do livro:");
-                    var livronovo = Console.ReadLine();
+                    var livronov = Console.ReadLine();
 
-                    if (string.IsNullOrWhiteSpace(livronovo))
+                    if (string.IsNullOrWhiteSpace(livronov))
                     {
                         Console.WriteLine("Título inválido.");
                         break;
                     }
 
-                    int indiceLivro = biblioteca.FindIndex(l =>
-                        l.titulo.Equals(livronovo, StringComparison.OrdinalIgnoreCase));
-
-                    if (indiceLivro != -1)
+                    biblioteca.Add(new Livro
                     {
-                        biblioteca[indiceLivro] = (
-                            biblioteca[indiceLivro].count + 1,
-                            biblioteca[indiceLivro].titulo
-                        );
-                    }
-                    else
-                    {
-                        biblioteca.Add((1, livronovo));
-                    }
+                        titulo = livronov,
+                        count = 1
+                    });
 
                     Console.WriteLine("Livro adicionado com sucesso!");
+                    GuardarDados(dados);
                     break;
                 case "2":
                     Console.WriteLine("Livros disponíveis:");
 
-                    foreach (var livro in biblioteca)
+                    foreach (var livro   in dados.biblioteca)
                     {
                         int emprestados = 0;
 
@@ -77,7 +111,8 @@
                 case "3":
                     Console.WriteLine("Digite o título do livro que deseja procurar:");
                     var tituloProcurado = Console.ReadLine();
-                    if (biblioteca.Any(l => l.titulo ==     tituloProcurado))
+                    if (biblioteca.Any(l =>
+                        l.titulo.Equals(tituloProcurado, StringComparison.OrdinalIgnoreCase)))
                     {
                         Console.WriteLine("Livro encontrado!");
                     }
@@ -94,9 +129,11 @@
                         Console.WriteLine("Nome inválido.");
                         break;
                     }
+
                     utilizadores.Add(utilizador);
 
                     Console.WriteLine("Utilizador registado com sucesso!");
+                    GuardarDados(dados);
                     break;
                 case "5":
                     Console.WriteLine("Utilizadores registados:");
@@ -142,12 +179,12 @@
                         }
 
                         Console.WriteLine("Empréstimo efetuado com sucesso!");
-                    }
+                        }
                     else
                     {
                         Console.WriteLine("Livro indisponível ou utilizador não encontrado.");
                     }
-
+                    GuardarDados(dados);
                     break;
                 case "7":
                     Console.WriteLine("Digite o título do livro que deseja devolver:");
@@ -170,23 +207,87 @@
                     {
                         Console.WriteLine("Este livro não está emprestado.");
                     }
-
+                    GuardarDados(dados);
                     break;
-                case "8":                    
+                case "8":
+                    Console.WriteLine("----- INFORMAÇÕES SOBRE EMPRÉSTIMOS -----");
+
+                    
+                    double mediaEmprestimos = 0;
+
+                    if (utilizadores.Count > 0)
+                    {
+                        mediaEmprestimos = (double)emprestimosCount.Values.Sum()
+                                           / utilizadores.Count;
+                    }
+
+                    Console.WriteLine($"Média de empréstimos por utilizador: {mediaEmprestimos:F2}");
+
+                    
+                    Console.WriteLine("\nNúmero de vezes que cada livro foi emprestado:");
+
+                    foreach (var livro in biblioteca)
+                    {
+                        int vezes = 0;
+
+                        if (emprestimosCount.ContainsKey(livro.titulo))
+                        {
+                            vezes = emprestimosCount[livro.titulo];
+                        }
+
+                        Console.WriteLine($"- {livro.titulo}: {vezes} vezes");
+                    }
+
+                    
+                    if (emprestimosCount.Count > 0)
+                    {
+                        var maisRequisitado = emprestimosCount
+                            .OrderByDescending(l => l.Value)
+                            .First();
+
+                        Console.WriteLine("\nLivro mais requisitado: " + maisRequisitado.Key);
+                        Console.WriteLine("Número de empréstimos: " + maisRequisitado.Value);
+                    }
+                    else
+                    {
+                        Console.WriteLine("\nAinda não existem empréstimos.");
+                    }
+
                     break;
                 case "9":
                     int totalLivros = biblioteca.Sum(l => l.count);
                     int totalEmprestados = emprestimos.Count;
                     int totalDisponiveis = totalLivros - totalEmprestados;
 
+                    Console.WriteLine("----- ESTATÍSTICAS -----");
+
                     Console.WriteLine($"Número total de livros: {totalLivros}");
                     Console.WriteLine($"Número de livros disponíveis: {totalDisponiveis}");
                     Console.WriteLine($"Número de livros emprestados: {totalEmprestados}");
                     Console.WriteLine($"Número de utilizadores registados: {utilizadores.Count}");
+                                      
+                    double mediaLivros = 0;
+
+                    if (utilizadores.Count > 0)
+                    {
+                        mediaLivros = (double)totalLivros / utilizadores.Count;
+                    }
+
+                    Console.WriteLine($"Média de livros por utilizador: {mediaLivros:F2}");
+
+                    double percentagemEmprestados = 0;
+
+                    if (totalLivros > 0)
+                    {
+                        percentagemEmprestados = (double)totalEmprestados / totalLivros * 100;
+                    }
+
+                    Console.WriteLine($"Percentagem de livros emprestados: {percentagemEmprestados:F2}%");
 
                     break;
                 case "0":
-                    return; // Sair do programa
+                    GuardarDados(dados);
+                    return;
                 default:
                     Console.WriteLine("Opção inválida, tente novamente.");
                     break;
@@ -196,28 +297,3 @@
 
     }
 }
-/*
-
-1. adicionar livros;
-2. consultar livros existentes;
-3. procurar um livro;
-4. registar utilizadores;
-5. consultar utilizadores;
-6. efetuar um empréstimo;
-7. devolver um livro;
-8. impedir o empréstimo de um livro que já esteja emprestado;
-9. apresentar informação sobre os empréstimos;
-10. calcular pelo menos algumas estatísticas.
-
-• número total de livros; -
-• número de livros disponíveis; -
-• número de livros emprestados;-
-• número de utilizadores registados; -
-• livro mais requisitado;
-• número médio de empréstimos por utilizador.
-
-• por título;
-• por autor;
-• por ISBN.
-
-*/
